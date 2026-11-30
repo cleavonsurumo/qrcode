@@ -253,21 +253,17 @@
   function pad2Hex(v) { var h = v.toString(16); return h.length < 2 ? '0' + h : h; }
 
   // ---------- QR code ----------
-  // qrcode-generator writes one byte per character code by default, which
-  // garbles anything outside Latin-1. Handing it the UTF-8 bytes keeps M-Pesa
-  // instructions, accents and dashes intact; phones read byte mode as UTF-8.
-  function utf8(s) {
-    var bytes = new TextEncoder().encode(s);
-    var out = '';
-    for (var i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
-    return out;
-  }
-
+  // Text is encoded as UTF-8, which phones expect: script.js switches the
+  // library's encoder over for the whole page, and this repeats it in case
+  // that file ever loads after this one.
   function makeQr(text) {
     if (!text || typeof qrcode !== 'function') return null;
+    if (qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs['UTF-8']) {
+      qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+    }
     try {
       var qr = qrcode(0, 'M');
-      qr.addData(utf8(text));
+      qr.addData(text);
       qr.make();
       return qr;
     } catch (e) {

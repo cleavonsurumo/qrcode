@@ -1,4 +1,11 @@
 (function () {
+  // Encode text as UTF-8, which is what phone scanners expect. The library's
+  // default keeps only the low byte of each character, which garbled dashes,
+  // €, curly quotes, emoji and non-Latin scripts. Shared with invoice.js.
+  if (window.qrcode && qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs['UTF-8']) {
+    qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+  }
+
   var input = document.getElementById('qrInput');
   var charCount = document.getElementById('charCount');
   var inputError = document.getElementById('inputError');
