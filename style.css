@@ -120,12 +120,13 @@ header h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.01em; }
 }
 .modes .seg {
   width: 100%;
-  max-width: 460px;
+  max-width: 600px;
   padding: 5px;
   border-radius: 18px;
 }
 .modes .seg button { border-radius: 13px; }
 .seg.seg-3 { grid-template-columns: repeat(3, 1fr); }
+.seg.seg-4 { grid-template-columns: repeat(4, 1fr); }
 header .tag {
   margin-left: auto;
   font-family: 'Poppins', sans-serif;
@@ -466,4 +467,11 @@ footer {
 
 @media (max-width: 520px) {
   header .tag { display: none; }
+}
+
+/* Four modes on a phone: tighten the labels so "Generate" still fits */
+@media (max-width: 420px) {
+  .modes .seg button { padding: 8px 2px; }
+  .modes .seg button .lvl { font-size: 13px; }
+  .modes .seg button .pct { font-size: 9px; }
 }
