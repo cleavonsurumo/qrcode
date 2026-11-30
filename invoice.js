@@ -871,7 +871,8 @@
       var s = slot(el.dataset.bind);
       el.value = str(s.obj[s.key]);
     });
-    $('invAccentHex').textContent = profile.accent.toUpperCase();
+    $('invAccentHex').value = profile.accent.toUpperCase();
+    $('invAccentHex').classList.remove('is-invalid');
     setPressed(typeButtons, 'type', doc.type);
     setPressed(qrButtons, 'qr', doc.qrMode);
     updateTypeFields();
@@ -900,13 +901,39 @@
     renderStatus();
   }
 
+  // The accent colour can be typed as a hex code (#RGB or #RRGGBB) or picked.
+  // Typing updates the preview once the code is complete; the box is tidied
+  // up when you leave it.
+  function parseHex(v) {
+    var s = str(v).trim().replace(/^#/, '');
+    if (/^[0-9a-f]{3}$/i.test(s)) s = s.replace(/./g, '$&$&');
+    return /^[0-9a-f]{6}$/i.test(s) ? '#' + s.toLowerCase() : null;
+  }
+
+  var accentHex = $('invAccentHex');
+  accentHex.addEventListener('input', function () {
+    var c = parseHex(accentHex.value);
+    accentHex.classList.toggle('is-invalid', !c && trimmed(accentHex.value) !== '');
+    if (!c || c === profile.accent) return;
+    profile.accent = c;
+    $('invAccent').value = c;
+    changed();
+  });
+  accentHex.addEventListener('blur', function () {
+    accentHex.value = profile.accent.toUpperCase();
+    accentHex.classList.remove('is-invalid');
+  });
+
   root.addEventListener('input', function (e) {
     var el = e.target;
     var path = el.dataset && el.dataset.bind;
     if (!path) return;
     var s = slot(path);
     s.obj[s.key] = el.value;
-    if (path === 'profile.accent') $('invAccentHex').textContent = el.value.toUpperCase();
+    if (path === 'profile.accent') {
+      $('invAccentHex').value = el.value.toUpperCase();
+      $('invAccentHex').classList.remove('is-invalid');
+    }
     if (path === 'currency') {
       profile.currency = el.value;
       renderAmounts();

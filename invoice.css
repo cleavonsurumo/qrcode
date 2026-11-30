@@ -330,3 +330,15 @@ input[type="file"]:focus-visible + label.btn { outline: 2px solid var(--accent);
 @media (prefers-reduced-transparency: reduce) {
   .inv-saved li { background: #FFFFFF; }
 }
+
+/* Accent colour as a typed hex code, beside the colour picker */
+.invoice .color-row .hex-input {
+  width: 118px;
+  min-width: 0;
+  padding: 8px 10px;
+  font-family: ui-monospace, Consolas, 'Courier New', monospace;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.invoice .color-row .hex-input.is-invalid { border-color: var(--error); box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.15); }
