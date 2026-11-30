@@ -106,5 +106,17 @@
   window.addEventListener('resize', measure);
   if (document.fonts) document.fonts.ready.then(measure); // Poppins can change the header height
 
+  // Once the page is idle, fetch the Decimen pages into the browser's HTTP
+  // cache, so the first tap on Send or Receive doesn't wait for the download.
+  // Nothing is shown or started here; the frames still load on tap.
+  function warm() {
+    Object.keys(frames).forEach(function (key) {
+      var url = new URL(frames[key].dataset.src, location.href).href;
+      fetch(url, { cache: 'force-cache' }).catch(function () {});
+    });
+  }
+  if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 3000 });
+  else setTimeout(warm, 1500);
+
   setMode(modeFromHash());
 })();
