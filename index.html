@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#E9EFF7">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="invoice.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 </head>
 <body>
@@ -33,10 +34,11 @@
 </header>
 
 <nav class="modes" aria-label="Tools">
-  <div class="seg seg-3" id="modeSeg">
+  <div class="seg seg-4" id="modeSeg">
     <button type="button" data-mode="generate" aria-pressed="true"><span class="lvl">Generate</span><span class="pct">QR code</span></button>
     <button type="button" data-mode="send" aria-pressed="false"><span class="lvl">Send</span><span class="pct">file or text</span></button>
     <button type="button" data-mode="receive" aria-pressed="false"><span class="lvl">Receive</span><span class="pct">with camera</span></button>
+    <button type="button" data-mode="invoice" aria-pressed="false"><span class="lvl">Invoice</span><span class="pct">&amp; quotes</span></button>
   </div>
 </nav>
 
@@ -129,9 +131,202 @@
   <iframe id="receiveFrame" data-src="decimen/receive.html" title="Receive a file with the camera" allow="camera; fullscreen; clipboard-write; web-share" hidden></iframe>
 </section>
 
+<!-- Invoice and quote builder (invoice.js). Everything is kept in this
+     browser's localStorage; the PDF is drawn locally with jsPDF (vendor/). -->
+<main id="invoiceTool" class="invoice" aria-label="Invoice builder" hidden>
+  <section class="panel inv-form" aria-label="Invoice details">
+    <div class="field">
+      <span class="opt-label" id="docTypeLabel">Document</span>
+      <div class="seg seg-2" id="docTypeSeg" role="group" aria-labelledby="docTypeLabel">
+        <button type="button" data-type="invoice" aria-pressed="true"><span class="lvl">Invoice</span><span class="pct">ask for payment</span></button>
+        <button type="button" data-type="quote" aria-pressed="false"><span class="lvl">Quote</span><span class="pct">price estimate</span></button>
+      </div>
+    </div>
+
+    <div class="opt-grid">
+      <div class="field">
+        <label for="invNumber">Number</label>
+        <input type="text" id="invNumber" data-bind="number" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="invCurrency">Currency</label>
+        <select id="invCurrency" data-bind="currency">
+          <option value="KES">KES · Kenyan shilling</option>
+          <option value="UGX">UGX · Ugandan shilling</option>
+          <option value="TZS">TZS · Tanzanian shilling</option>
+          <option value="RWF">RWF · Rwandan franc</option>
+          <option value="USD">USD · US dollar</option>
+          <option value="EUR">EUR · Euro</option>
+          <option value="GBP">GBP · British pound</option>
+          <option value="ZAR">ZAR · South African rand</option>
+          <option value="NGN">NGN · Nigerian naira</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="invIssued">Issue date</label>
+        <input type="date" id="invIssued" data-bind="issued">
+      </div>
+      <div class="field">
+        <label for="invDue" id="invDueLabel">Due date</label>
+        <input type="date" id="invDue" data-bind="due">
+      </div>
+    </div>
+
+    <fieldset class="inv-group">
+      <legend>Your business</legend>
+      <div class="inv-logo">
+        <div class="inv-logo-thumb" id="logoThumb"><span>Logo</span><img id="logoImg" alt="Your logo" hidden></div>
+        <div class="inv-logo-actions">
+          <input type="file" id="logoInput" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="visually-hidden">
+          <label class="btn small" for="logoInput">Upload logo</label>
+          <button type="button" class="btn small" id="logoRemove" hidden>Remove</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="bizName">Business name</label>
+        <input type="text" id="bizName" data-bind="profile.name" autocomplete="organization">
+      </div>
+      <div class="opt-grid">
+        <div class="field">
+          <label for="bizEmail">Email</label>
+          <input type="email" id="bizEmail" data-bind="profile.email" autocomplete="email">
+        </div>
+        <div class="field">
+          <label for="bizPhone">Phone</label>
+          <input type="tel" id="bizPhone" data-bind="profile.phone" autocomplete="tel">
+        </div>
+      </div>
+      <div class="field">
+        <label for="bizTaxId">Tax ID</label>
+        <input type="text" id="bizTaxId" data-bind="profile.taxId" placeholder="e.g. KRA PIN P051234567X" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="bizAddress">Address</label>
+        <textarea id="bizAddress" class="short" data-bind="profile.address" rows="2"></textarea>
+      </div>
+      <p class="hint">Your business details, logo and payment details are remembered in this browser and reused on every invoice.</p>
+    </fieldset>
+
+    <fieldset class="inv-group">
+      <legend>Bill to</legend>
+      <div class="field">
+        <label for="clientName">Client name</label>
+        <input type="text" id="clientName" data-bind="client.name" list="clientList" autocomplete="off">
+        <datalist id="clientList"></datalist>
+      </div>
+      <div class="opt-grid">
+        <div class="field">
+          <label for="clientEmail">Email</label>
+          <input type="email" id="clientEmail" data-bind="client.email" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="clientPhone">Phone</label>
+          <input type="tel" id="clientPhone" data-bind="client.phone" autocomplete="off">
+        </div>
+      </div>
+      <div class="field">
+        <label for="clientAddress">Address</label>
+        <textarea id="clientAddress" class="short" data-bind="client.address" rows="2"></textarea>
+      </div>
+    </fieldset>
+
+    <fieldset class="inv-group">
+      <legend>Items</legend>
+      <div class="inv-items-head" aria-hidden="true"><span>Description</span><span>Qty</span><span>Price</span><span>Amount</span><span></span></div>
+      <div class="inv-items" id="itemList"></div>
+      <button type="button" class="btn small" id="addItem">+ Add item</button>
+    </fieldset>
+
+    <fieldset class="inv-group">
+      <legend>Totals</legend>
+      <div class="opt-grid inv-grid-3">
+        <div class="field">
+          <label for="invDiscount">Discount</label>
+          <input type="text" id="invDiscount" data-bind="discount" inputmode="decimal" placeholder="0">
+        </div>
+        <div class="field">
+          <label for="invTaxRate">Tax %</label>
+          <input type="text" id="invTaxRate" data-bind="taxRate" inputmode="decimal" placeholder="0">
+        </div>
+        <div class="field">
+          <label for="invTaxLabel">Tax name</label>
+          <input type="text" id="invTaxLabel" data-bind="profile.taxLabel" placeholder="VAT">
+        </div>
+      </div>
+      <div class="field" id="paidField">
+        <label for="invPaid">Amount already paid</label>
+        <input type="text" id="invPaid" data-bind="paid" inputmode="decimal" placeholder="0">
+        <p class="hint">For deposits: the invoice then shows the balance due.</p>
+      </div>
+    </fieldset>
+
+    <fieldset class="inv-group">
+      <legend>Payment &amp; notes</legend>
+      <div class="field">
+        <label for="invPayment">Payment details</label>
+        <textarea id="invPayment" class="short" data-bind="profile.payment" rows="3" placeholder="e.g. M-Pesa Till 123456 · Equity Bank, Acc 0123456789"></textarea>
+      </div>
+      <div class="field">
+        <span class="opt-label" id="qrModeLabel">QR code on the invoice</span>
+        <div class="seg seg-3" id="qrModeSeg" role="group" aria-labelledby="qrModeLabel">
+          <button type="button" data-qr="none" aria-pressed="false"><span class="lvl">None</span><span class="pct">no code</span></button>
+          <button type="button" data-qr="summary" aria-pressed="true"><span class="lvl">Summary</span><span class="pct">amount &amp; how to pay</span></button>
+          <button type="button" data-qr="link" aria-pressed="false"><span class="lvl">Link</span><span class="pct">or any text</span></button>
+        </div>
+        <p class="hint" id="qrHint">Scanning shows the document number, amount due, due date and your payment details.</p>
+      </div>
+      <div class="opt-grid" id="qrTextField" hidden>
+        <div class="field">
+          <label for="invQrText">QR content</label>
+          <input type="text" id="invQrText" data-bind="qrText" placeholder="https://… link or text" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="invQrCaption">Caption</label>
+          <input type="text" id="invQrCaption" data-bind="qrCaption" placeholder="Scan to pay">
+        </div>
+      </div>
+      <div class="field">
+        <label for="invNotes">Notes &amp; terms</label>
+        <textarea id="invNotes" class="short" data-bind="notes" rows="3" placeholder="e.g. Thank you for your business. Payment due within 14 days."></textarea>
+      </div>
+      <div class="field">
+        <label for="invAccent">Accent colour</label>
+        <div class="color-row">
+          <input type="color" id="invAccent" data-bind="profile.accent" value="#2C6CB0">
+          <code id="invAccentHex">#2C6CB0</code>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="inv-group">
+      <legend>Saved</legend>
+      <ul class="inv-saved" id="savedList"></ul>
+      <p class="hint" id="savedEmpty">Nothing saved yet. Downloading or sharing a PDF saves it here too.</p>
+      <div class="inv-row-actions">
+        <button type="button" class="btn small" id="backupBtn">Back up</button>
+        <input type="file" id="restoreInput" accept="application/json,.json" class="visually-hidden">
+        <label class="btn small" for="restoreInput">Restore</label>
+      </div>
+      <p class="hint">Saved documents live only in this browser. Back up to a file now and then, and restore it here or on another device.</p>
+    </fieldset>
+  </section>
+
+  <section class="preview-panel inv-preview-panel" aria-label="Invoice preview">
+    <div class="actions">
+      <button type="button" class="btn primary" id="invPdf">Download PDF</button>
+      <button type="button" class="btn" id="invShare" hidden>Share</button>
+      <button type="button" class="btn" id="invSave">Save</button>
+      <button type="button" class="btn" id="invNew">New</button>
+    </div>
+    <p class="inv-status" id="invStatus" role="status"></p>
+    <div class="inv-stage" id="invStage"><div class="inv-paper" id="invPaper"></div></div>
+  </section>
+</main>
+
 <footer>generated locally in your browser — nothing is uploaded</footer>
 
 <script src="script.js"></script>
+<script src="invoice.js"></script>
 <script src="transfer.js"></script>
 </body>
 </html>

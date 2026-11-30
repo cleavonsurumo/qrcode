@@ -1,9 +1,11 @@
-// Generate / Send / Receive switch. Send and Receive are the Decimen Optical
-// Transfer pages in decimen/, each loaded into an iframe the first time it is
-// opened. The URL hash (#send, #receive) keeps a mode linkable.
+// Generate / Send / Receive / Invoice switch. Send and Receive are the Decimen
+// Optical Transfer pages in decimen/, each loaded into an iframe the first time
+// it is opened; Invoice is invoice.js. The URL hash (#send, #receive,
+// #invoice) keeps a mode linkable.
 (function () {
   var buttons = document.querySelectorAll('#modeSeg button');
   var generator = document.getElementById('generator');
+  var invoice = document.getElementById('invoiceTool');
   var transfer = document.getElementById('transfer');
   var frames = {
     send: document.getElementById('sendFrame'),
@@ -14,7 +16,7 @@
 
   function modeFromHash() {
     var mode = location.hash.slice(1);
-    return frames[mode] ? mode : 'generate';
+    return frames[mode] || mode === 'invoice' ? mode : 'generate';
   }
 
   // location.replace, not src: changing src after the first load adds a
@@ -73,7 +75,8 @@
       b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
     });
     generator.hidden = mode !== 'generate';
-    transfer.hidden = mode === 'generate';
+    invoice.hidden = mode !== 'invoice';
+    transfer.hidden = !frames[mode];
     transfer.classList.toggle('is-send', mode === 'send'); // full-height panel, see style.css
     if (mode !== 'receive') unload(frames.receive);
     Object.keys(frames).forEach(function (key) {
@@ -86,6 +89,7 @@
     syncFull();
     // The QR preview sizes itself on resize, and it measured nothing while hidden.
     if (mode === 'generate') window.dispatchEvent(new Event('resize'));
+    document.dispatchEvent(new CustomEvent('qr:mode', { detail: mode }));
   }
 
   buttons.forEach(function (btn) {
