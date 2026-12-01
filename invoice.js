@@ -23,7 +23,9 @@
   var INK = '#10284A';
   var MUTED = '#4A5F7E';
   var RULE = '#D6E0EC';
-  var DEFAULT_ACCENT = '#2C6CB0';
+  var DEFAULT_ACCENT = '#37BEFF';
+  var OLD_DEFAULT_ACCENT = '#2c6cb0';
+  var DEFAULT_LOGO = 'invoice-logo.png'; // shipped brand mark, used until the visitor uploads or removes one
   var LOGO_MAX = 600; // px, longest side of the stored logo
   var QR_HINTS = {
     none: 'No QR code on the document.',
@@ -32,7 +34,7 @@
   };
   var PROFILE_DEFAULTS = {
     name: '', email: '', phone: '', taxId: '', address: '',
-    payment: '', taxLabel: '', accent: DEFAULT_ACCENT, currency: 'KES', logo: null
+    payment: '', taxLabel: '', accent: DEFAULT_ACCENT, currency: 'KES', logo: null, logoOff: false
   };
 
   function $(id) { return document.getElementById(id); }
@@ -73,6 +75,7 @@
   function trimmed(v) { return str(v).trim(); }
 
   var profile = Object.assign({}, PROFILE_DEFAULTS, read(KEYS.profile, {}));
+  if (String(profile.accent).toLowerCase() === OLD_DEFAULT_ACCENT) profile.accent = DEFAULT_ACCENT;
   var counters = Object.assign({ invoice: 0, quote: 0 }, read(KEYS.counters, {}));
   var docs = read(KEYS.docs, []);
   if (!Array.isArray(docs)) docs = [];
@@ -1090,9 +1093,12 @@
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
       var previous = profile.logo;
+      var previousOff = profile.logoOff;
       profile.logo = { data: c.toDataURL('image/png'), w: c.width, h: c.height };
+      profile.logoOff = false;
       if (!write(KEYS.profile, profile)) {
         profile.logo = previous;
+        profile.logoOff = previousOff;
         setStatus('That logo is too large to keep in this browser. Try a smaller image.', true);
         return;
       }
@@ -1108,9 +1114,29 @@
 
   $('logoRemove').addEventListener('click', function () {
     profile.logo = null;
+    profile.logoOff = true;
+    writeState();
     renderLogo();
     changed();
   });
+
+  // Loads the shipped brand mark once, unless the visitor has removed the logo.
+  function loadDefaultLogo() {
+    if (profile.logo || profile.logoOff) return;
+    var img = new Image();
+    img.onload = function () {
+      if (profile.logo || profile.logoOff) return;
+      var c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      profile.logo = { data: c.toDataURL('image/png'), w: c.width, h: c.height };
+      write(KEYS.profile, profile);
+      renderLogo();
+      render();
+    };
+    img.src = DEFAULT_LOGO;
+  }
 
   // ---------- Saved list ----------
   function renderSaved() {
@@ -1258,6 +1284,8 @@
   });
 
   fillForm();
+  renderLogo();
   render();
   renderSaved();
+  loadDefaultLogo();
 })();

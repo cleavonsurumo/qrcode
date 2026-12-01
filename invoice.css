@@ -190,7 +190,7 @@ input[type="file"]:focus-visible + label.btn { outline: 2px solid var(--accent);
    panel by invoice.js, so it matches the PDF's proportions. Helvetica, like
    the PDF. */
 .inv-paper {
-  --inv-accent: #2C6CB0;
+  --inv-accent: #37BEFF;
   --inv-tint: #E6EEF7;
   position: absolute;
   top: 0; left: 0;
